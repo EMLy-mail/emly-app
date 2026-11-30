@@ -16,6 +16,8 @@
   import { logger } from "#lib/utils/logger.js";
   import { saveAttachmentNatively } from "#lib/utils/attachment-download.js";
   import { toDisplayableImageSrc, mimeTypeForFilename } from "#lib/utils/image-decode.js";
+  import AttachmentPreviewError from "#lib/components/AttachmentPreviewError.svelte";
+  import { OpenImage } from "#lib/wailsjs/go/main/App.js";
 
   let { data }: { data: PageData } = $props();
 
@@ -51,6 +53,8 @@
         document.title = filename + " - EMLy " + m.image_viewer_title();
         sidebarOpen.set(false);
 
+        if (!imageData) throw new Error("empty file");
+
         const decoded = await toDisplayableImageSrc(
           imageData,
           filename,
@@ -65,11 +69,44 @@
       }
     } catch (e) {
       logger.error("image_viewer: mount error", { error: String(e) });
-      error = m.image_error_loading() + e;
+      showLoadFailure(String(e));
     } finally {
       loading = false;
     }
   });
+
+  // Empty or corrupted attachments: either decoding throws, or the bytes reach
+  // the <img> and the browser can't decode them (onerror).
+  function showLoadFailure(reason: string) {
+    error = m.image_error_loading() + reason;
+  }
+
+  async function openExternally() {
+    try {
+      await OpenImage(imageData, filename);
+    } catch (e) {
+      logger.error("image_viewer: open externally failed", { error: String(e) });
+      toast.error(m.attachment_open_external_error());
+    }
+  }
+
+  function handleImageError() {
+    logger.error("image_viewer: img decode error", { filename });
+    showLoadFailure("invalid or corrupted image data");
+  }
+
+  // Hidden until the fitted transform has been painted (double rAF), then
+  // faded in - avoids the visible zoom from natural size to fitted size.
+  let fitted = $state(false);
+
+  function handleImageLoad() {
+    fitToScreen();
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        fitted = true;
+      }),
+    );
+  }
 
   function fitToScreen() {
     if (!imgElement || !containerElement) return;
@@ -125,12 +162,13 @@
 
   function handleWheel(e: WheelEvent) {
     e.preventDefault();
+    if (!fitted) return;
     const delta = -e.deltaY * 0.001;
     scale = Math.max(0.01, Math.min(50, scale + delta));
   }
 
   function handleMouseDown(e: MouseEvent) {
-    if (e.button !== 0) return; // Only left click
+    if (e.button !== 0 || !fitted) return; // Only left click, only once the image is shown
     e.preventDefault();
     isDragging = true;
     startX = e.clientX - translateX;
@@ -159,21 +197,21 @@
         <Download size="16" />
       </button>
       <div class="separator"></div>
-      <button class="btn" onclick={() => zoom(0.1)} title={m.pdf_zoom_in()}>
+      <button class="btn" disabled={!fitted} onclick={() => zoom(0.1)} title={m.pdf_zoom_in()}>
         <ZoomIn size="16" />
       </button>
-      <button class="btn" onclick={() => zoom(-0.1)} title={m.pdf_zoom_out()}>
+      <button class="btn" disabled={!fitted} onclick={() => zoom(-0.1)} title={m.pdf_zoom_out()}>
         <ZoomOut size="16" />
       </button>
       <div class="separator"></div>
-      <button class="btn" onclick={() => rotate(-90)} title={m.pdf_rotate_left()}>
+      <button class="btn" disabled={!fitted} onclick={() => rotate(-90)} title={m.pdf_rotate_left()}>
         <RotateCcw size="16" />
       </button>
-      <button class="btn" onclick={() => rotate(90)} title={m.pdf_rotate_right()}>
+      <button class="btn" disabled={!fitted} onclick={() => rotate(90)} title={m.pdf_rotate_right()}>
         <RotateCw size="16" />
       </button>
       <div class="separator"></div>
-      <button class="btn" onclick={reset} title={m.image_reset_btn()}>
+      <button class="btn" disabled={!fitted} onclick={reset} title={m.image_reset_btn()}>
         <AlignHorizontalSpaceAround size="16" />
       </button>
     </div>
@@ -197,6 +235,13 @@
         <Loader2 size="20" class="spin" />
         <span>{m.layout_loading_text()}</span>
       </div>
+    {:else if error && filename}
+      <!-- Data received but unreadable (empty/corrupted): offer the default app. -->
+      <AttachmentPreviewError
+        viewerName={m.image_preview_error_viewer()}
+        {filename}
+        onOpenExternal={openExternally}
+      />
     {:else if error}
       <div class="error-message">
         {error}
@@ -204,12 +249,14 @@
     {:else if displaySrc}
       <div
         class="transform-layer"
+        class:fitted
         style="transform: translate({translateX}px, {translateY}px) scale({scale}) rotate({rotation}deg);"
       >
         <!-- svelte-ignore a11y_img_redundant_alt -->
         <img
           bind:this={imgElement}
-          onload={fitToScreen}
+          onload={handleImageLoad}
+          onerror={handleImageError}
           src={displaySrc}
           alt={filename}
           class="viewer-img"
@@ -307,10 +354,25 @@
   }
 
   .transform-layer {
-    transition: transform 0.05s linear;
+    /* Hidden and without a transform transition until fitted, so the initial
+       natural-size -> fitted-size change is never visible. */
+    opacity: 0;
     transform-origin: center center;
     will-change: transform;
     display: flex; /* Ensures content centers */
+  }
+
+  .transform-layer.fitted {
+    opacity: 1;
+    transition:
+      opacity 0.15s ease-out,
+      transform 0.05s linear;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .transform-layer.fitted {
+      transition: none;
+    }
   }
 
   .viewer-img {

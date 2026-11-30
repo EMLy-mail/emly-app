@@ -17,14 +17,20 @@
     attachmentSourceToBlob,
   } from "#lib/utils/mail/attachment-source.js";
   import "#lib/styles/viewer-toolbar.css";
+  import { toast } from "svelte-sonner";
+  import AttachmentPreviewError from "#lib/components/AttachmentPreviewError.svelte";
+  import { isAttachmentRef } from "#lib/utils/mail/attachment-source.js";
+  import { OpenAttachmentExternal, OpenImage } from "#lib/wailsjs/go/main/App.js";
 
   interface Props {
     /** Attachment reference (raw bytes via AssetServer) or base64 data. */
     source: AttachmentSource;
     filename: string;
+    /** Owning tab, so the failure toast shows only on the tab's first view. */
+    tabId?: string;
   }
 
-  let { source, filename }: Props = $props();
+  let { source, filename, tabId }: Props = $props();
 
   let rotation = $state(0);
   let scale = $state(1);
@@ -55,6 +61,7 @@
     // libheif; the in-browser decoder only runs as a fallback.
     try {
       const blob = await attachmentSourceToBlob(source, undefined, { display: true });
+      if (blob.size === 0) throw new Error("empty file");
       const result = await toDisplayableImageFromBlob(
         blob,
         filename,
@@ -68,7 +75,7 @@
       displaySrc = result.src;
       downloadOverride = result.download;
     } catch (e) {
-      decodeError = m.image_error_loading() + String(e);
+      if (!destroyed) showLoadFailure(String(e));
     } finally {
       decoding = false;
     }
@@ -93,6 +100,48 @@
     if (!Number.isFinite(scale) || scale <= 0) scale = 0.1;
     translateX = 0;
     translateY = 0;
+  }
+
+  // The <img> first lays out at its natural size (scale 1) and is only fitted
+  // once it has loaded. Keep it hidden until the fitted transform has been
+  // painted, then fade it in - otherwise the user sees a zoom jump from the
+  // natural size down to the fitted size.
+  let fitted = $state(false);
+
+  // Empty or corrupted attachments: either the fetch/decode step throws, or the
+  // bytes reach the <img> and the browser can't decode them (onerror).
+  function showLoadFailure(reason: string) {
+    console.error("image_viewer: load failed", { filename, reason });
+    decodeError = m.image_error_loading() + reason;
+  }
+
+  async function openExternally() {
+    try {
+      if (isAttachmentRef(source)) {
+        await OpenAttachmentExternal(source.filePath, source.index, filename);
+      } else {
+        await OpenImage(source, filename);
+      }
+    } catch (e) {
+      console.error("image_viewer: open externally failed", e);
+      toast.error(m.attachment_open_external_error());
+    }
+  }
+
+  function handleImageError() {
+    if (!destroyed) showLoadFailure("invalid or corrupted image data");
+  }
+
+  function handleImageLoad() {
+    fitToScreen();
+    // Double rAF: the first callback still runs before the fitted transform's
+    // first paint, so flipping the class there would let the transform
+    // transition animate the fit. The second runs after that paint.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (!destroyed) fitted = true;
+      }),
+    );
   }
 
   function rotate(deg: number) {
@@ -131,6 +180,7 @@
 
   function handleWheel(e: WheelEvent) {
     e.preventDefault();
+    if (!fitted) return;
     const delta = -e.deltaY * 0.001;
     zoomTo(scale + delta);
   }
@@ -151,7 +201,7 @@
   }
 
   function handleMouseDown(e: MouseEvent) {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || !fitted) return;
     e.preventDefault();
     isDragging = true;
     startX = e.clientX - translateX;
@@ -179,21 +229,21 @@
         <Download size="16" />
       </button>
       <div class="separator"></div>
-      <button class="btn" onclick={() => zoom(0.1)} title={m.pdf_zoom_in()}>
+      <button class="btn" disabled={!fitted} onclick={() => zoom(0.1)} title={m.pdf_zoom_in()}>
         <ZoomIn size="16" />
       </button>
-      <button class="btn" onclick={() => zoom(-0.1)} title={m.pdf_zoom_out()}>
+      <button class="btn" disabled={!fitted} onclick={() => zoom(-0.1)} title={m.pdf_zoom_out()}>
         <ZoomOut size="16" />
       </button>
       <div class="separator"></div>
-      <button class="btn" onclick={() => rotate(-90)} title={m.pdf_rotate_left()}>
+      <button class="btn" disabled={!fitted} onclick={() => rotate(-90)} title={m.pdf_rotate_left()}>
         <RotateCcw size="16" />
       </button>
-      <button class="btn" onclick={() => rotate(90)} title={m.pdf_rotate_right()}>
+      <button class="btn" disabled={!fitted} onclick={() => rotate(90)} title={m.pdf_rotate_right()}>
         <RotateCw size="16" />
       </button>
       <div class="separator"></div>
-      <button class="btn" onclick={reset} title={m.image_reset_btn()}>
+      <button class="btn" disabled={!fitted} onclick={reset} title={m.image_reset_btn()}>
         <AlignHorizontalSpaceAround size="16" />
       </button>
     </div>
@@ -217,18 +267,23 @@
         <span>{m.layout_loading_text()}</span>
       </div>
     {:else if decodeError}
-      <div class="error-message">
-        {decodeError}
-      </div>
+      <AttachmentPreviewError
+        viewerName={m.image_preview_error_viewer()}
+        {filename}
+        toastKey={tabId}
+        onOpenExternal={openExternally}
+      />
     {:else if displaySrc}
       <div
         class="transform-layer"
+        class:fitted
         style="transform: translate({translateX}px, {translateY}px) scale({scale}) rotate({rotation}deg);"
       >
         <!-- svelte-ignore a11y_img_redundant_alt -->
         <img
           bind:this={imgElement}
-          onload={fitToScreen}
+          onload={handleImageLoad}
+          onerror={handleImageError}
           src={displaySrc}
           alt={filename}
           class="viewer-img"
@@ -265,10 +320,25 @@
   }
 
   .transform-layer {
-    transition: transform 0.05s linear;
+    /* Hidden and without a transform transition until fitted, so the initial
+       natural-size -> fitted-size change is never visible. */
+    opacity: 0;
     transform-origin: center center;
     will-change: transform;
     display: flex;
+  }
+
+  .transform-layer.fitted {
+    opacity: 1;
+    transition:
+      opacity 0.15s ease-out,
+      transform 0.05s linear;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .transform-layer.fitted {
+      transition: none;
+    }
   }
 
   .loading {
@@ -288,15 +358,6 @@
     to {
       transform: rotate(360deg);
     }
-  }
-
-  .error-message {
-    color: var(--destructive);
-    background: var(--destructive-foreground);
-    padding: 12px 16px;
-    border-radius: 8px;
-    border: 1px solid var(--destructive);
-    font-size: 14px;
   }
 
   .viewer-img {
