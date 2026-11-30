@@ -9,6 +9,14 @@ import DOMPurify from "dompurify";
 import { ensureHostIntegrityChecked } from "#lib/utils/hostIntegrityCheck.js";
 import { trace } from "#lib/utils/startupTrace.js";
 
+// The startup file (CLI arg / double-click) must be opened exactly once per
+// session. This load function re-runs on every navigation back to "/" (e.g.
+// returning from Settings) and the Go side keeps returning the same
+// StartupFilePath, while mailState is a global singleton that keeps its tabs
+// across navigations - so without this guard the startup mail is re-added as
+// a duplicate tab (tab mode) or replaces whatever mail is open (single mode).
+let startupFileConsumed = false;
+
 export const load: PageLoad = async () => {
   trace("fe_load_start");
   try {
@@ -23,9 +31,10 @@ export const load: PageLoad = async () => {
     }
 
     // Check if opened with a file
-    const startupFile = await GetStartupFile();
+    const startupFile = startupFileConsumed ? "" : await GetStartupFile();
     trace("fe_get_startup_file_done", startupFile ? "has_file" : "no_file");
     if (startupFile) {
+      startupFileConsumed = true;
       trace("fe_read_mail_start");
 
       // ReadAuto detects the format (EML/PEC/MSG) from the file's binary
