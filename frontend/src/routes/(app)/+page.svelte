@@ -153,9 +153,9 @@
                   embedded={true}
                 />
               {:else if tab.type === "pdf" && tab.id === mailState.activeTabId}
-                <PDFTabContent source={tab.source} filename={tab.filename} />
+                <PDFTabContent source={tab.source} filename={tab.filename} tabId={tab.id} />
               {:else if tab.type === "image" && tab.id === mailState.activeTabId}
-                <ImageViewer source={tab.source} filename={tab.filename} />
+                <ImageViewer source={tab.source} filename={tab.filename} tabId={tab.id} />
               {/if}
             </div>
           {/each}

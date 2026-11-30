@@ -26,6 +26,7 @@
   import { settingsStore } from "#lib/stores/settings.svelte.js";
   import * as m from "#lib/paraglide/messages.js";
   import "#lib/styles/viewer-toolbar.css";
+  import AttachmentPreviewError from "#lib/components/AttachmentPreviewError.svelte";
 
   interface Props {
     src: string;
@@ -35,9 +36,22 @@
     /** What the download button saves: an attachment reference (Go saves
      *  the bytes itself) or base64. Defaults to base64Data. */
     saveSource?: AttachmentSource;
+    /** Opens the file with the system default app, offered by the
+     *  preview-error screen when the document is empty or corrupted. */
+    onOpenExternal?: () => void | Promise<void>;
+    /** Passed to the preview-error screen so its toast shows only once. */
+    toastKey?: string;
   }
 
-  let { src, filename = "", height = "100%", base64Data = "", saveSource }: Props = $props();
+  let {
+    src,
+    filename = "",
+    height = "100%",
+    base64Data = "",
+    saveSource,
+    onOpenExternal,
+    toastKey,
+  }: Props = $props();
 
   let downloadSource = $derived<AttachmentSource | null>(saveSource ?? (base64Data || null));
 
@@ -58,6 +72,51 @@
   let rotatedUrl = $state<string | null>(null);
   let busy = $state(false);
   let error = $state("");
+
+  /*
+   * Edge's PDF plugin gives no signal when a document can't be opened - it
+   * just paints its own error page inside the frame. So the bytes are checked
+   * up front (non-empty, with a %PDF- header) and the frames are only mounted
+   * once that passes; otherwise the preview-error screen is shown instead.
+   */
+  let verified = $state(false);
+  let loadFailed = $state(false);
+  let controlsDisabled = $derived(!verified || loadFailed || busy);
+
+  /** The PDF spec allows the %PDF- header anywhere in the first 1024 bytes. */
+  function looksLikePdf(bytes: Uint8Array): boolean {
+    if (bytes.length === 0) return false;
+    const head = new TextDecoder("latin1").decode(bytes.subarray(0, 1024));
+    return head.includes("%PDF-");
+  }
+
+  $effect(() => {
+    void src;
+    let cancelled = false;
+    untrack(() => {
+      verified = false;
+      loadFailed = false;
+      originalBytes = null;
+      ensureOriginalBytes()
+        .then((bytes) => {
+          if (cancelled) return;
+          if (!looksLikePdf(bytes)) {
+            console.error("pdf_viewer(native): not a valid PDF", { filename, size: bytes.length });
+            loadFailed = true;
+          }
+          verified = true;
+        })
+        .catch((e) => {
+          if (cancelled) return;
+          console.error("pdf_viewer(native): read failed", { filename, error: String(e) });
+          loadFailed = true;
+          verified = true;
+        });
+    });
+    return () => {
+      cancelled = true;
+    };
+  });
 
   let originalBytes: Uint8Array | null = null;
   /* Rotated blob URLs replaced by a newer one, freed once they leave view. */
@@ -208,7 +267,7 @@
         <button
           class="btn"
           onclick={() => zoomBy(-ZOOM_STEP)}
-          disabled={zoom <= ZOOM_MIN}
+          disabled={controlsDisabled || zoom <= ZOOM_MIN}
           title={m.pdf_zoom_out()}
         >
           <ZoomOut size="16" />
@@ -217,7 +276,7 @@
         <button
           class="btn"
           onclick={() => zoomBy(ZOOM_STEP)}
-          disabled={zoom >= ZOOM_MAX}
+          disabled={controlsDisabled || zoom >= ZOOM_MAX}
           title={m.pdf_zoom_in()}
         >
           <ZoomIn size="16" />
@@ -226,7 +285,7 @@
         <button
           class="btn"
           onclick={() => rotateBy(-90)}
-          disabled={busy}
+          disabled={controlsDisabled}
           title={m.pdf_rotate_left()}
         >
           <RotateCcw size="16" />
@@ -234,7 +293,7 @@
         <button
           class="btn"
           onclick={() => rotateBy(90)}
-          disabled={busy}
+          disabled={controlsDisabled}
           title={m.pdf_rotate_right()}
         >
           <RotateCw size="16" />
@@ -244,7 +303,20 @@
   </div>
 
   <div class="content-area">
-    {#if nativeToolbar}
+    {#if !verified}
+      <!-- Checking the bytes; frames mount once they're known to be a PDF. -->
+    {:else if loadFailed}
+      {#if onOpenExternal}
+        <AttachmentPreviewError
+          viewerName={m.pdf_preview_error_viewer()}
+          {filename}
+          {toastKey}
+          {onOpenExternal}
+        />
+      {:else}
+        <div class="error-overlay">{m.pdf_error_loading()}</div>
+      {/if}
+    {:else if nativeToolbar}
       <iframe
         class="pdf-frame front"
         src="{src}#toolbar=1"

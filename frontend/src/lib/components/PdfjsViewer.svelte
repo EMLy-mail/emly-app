@@ -57,6 +57,7 @@
   import { saveAttachmentNatively } from "#lib/utils/attachment-download.js";
   import type { AttachmentSource } from "#lib/utils/mail/attachment-source.js";
   import * as m from "#lib/paraglide/messages.js";
+  import AttachmentPreviewError from "#lib/components/AttachmentPreviewError.svelte";
   import "#lib/styles/viewer-toolbar.css";
 
   interface Props {
@@ -67,9 +68,23 @@
     /** What the download button saves: an attachment reference (Go saves
      *  the bytes itself) or base64. Defaults to base64Data. */
     saveSource?: AttachmentSource;
+    /** Opens the file with the system default app. When given, a document
+     *  that can't be loaded (empty/corrupted) shows the preview-error screen
+     *  with a link to it instead of the raw error text. */
+    onOpenExternal?: () => void | Promise<void>;
+    /** Passed to the preview-error screen so its toast shows only once. */
+    toastKey?: string;
   }
 
-  let { src, filename = "", height = "100%", base64Data = "", saveSource }: Props = $props();
+  let {
+    src,
+    filename = "",
+    height = "100%",
+    base64Data = "",
+    saveSource,
+    onOpenExternal,
+    toastKey,
+  }: Props = $props();
 
   let downloadSource = $derived<AttachmentSource | null>(saveSource ?? (base64Data || null));
 
@@ -85,6 +100,10 @@
   let currentPage = $state(1);
   let loading = $state(true);
   let error = $state("");
+  /** The document itself couldn't be opened (empty/corrupted), as opposed to
+   *  a single page failing to render. Disables the view controls. */
+  let loadFailed = $state(false);
+  let controlsDisabled = $derived(loading || loadFailed);
 
   let viewportEl = $state<HTMLDivElement | null>(null);
   let canvasEls = $state<HTMLCanvasElement[]>([]);
@@ -121,6 +140,7 @@
 
     loading = true;
     error = "";
+    loadFailed = false;
 
     void (async () => {
       try {
@@ -143,7 +163,9 @@
         loading = false;
       } catch (e) {
         if (!cancelled) {
+          console.error("pdf_viewer: load failed", { filename, error: String(e) });
           error = m.pdf_error_loading() + e;
+          loadFailed = true;
           loading = false;
         }
       }
@@ -327,7 +349,7 @@
       <button
         class="btn"
         onclick={() => zoomBy(-ZOOM_STEP)}
-        disabled={zoom <= ZOOM_MIN}
+        disabled={controlsDisabled || zoom <= ZOOM_MIN}
         title={m.pdf_zoom_out()}
       >
         <ZoomOut size="16" />
@@ -336,7 +358,7 @@
       <button
         class="btn"
         onclick={() => zoomBy(ZOOM_STEP)}
-        disabled={zoom >= ZOOM_MAX}
+        disabled={controlsDisabled || zoom >= ZOOM_MAX}
         title={m.pdf_zoom_in()}
       >
         <ZoomIn size="16" />
@@ -345,6 +367,7 @@
       <button
         class="btn"
         onclick={() => rotateBy(-90)}
+        disabled={controlsDisabled}
         title={m.pdf_rotate_left()}
       >
         <RotateCcw size="16" />
@@ -352,6 +375,7 @@
       <button
         class="btn"
         onclick={() => rotateBy(90)}
+        disabled={controlsDisabled}
         title={m.pdf_rotate_right()}
       >
         <RotateCw size="16" />
@@ -365,6 +389,13 @@
         <div class="spinner"></div>
         <div>{m.pdf_loading()}</div>
       </div>
+    {:else if loadFailed && onOpenExternal}
+      <AttachmentPreviewError
+        viewerName={m.pdf_preview_error_viewer()}
+        {filename}
+        {toastKey}
+        {onOpenExternal}
+      />
     {:else if error}
       <div class="state-overlay error">{error}</div>
     {:else}

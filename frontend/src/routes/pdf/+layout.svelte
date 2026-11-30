@@ -2,6 +2,7 @@
   import type { LayoutProps } from "./$types";
   import { settingsStore } from "#lib/stores/settings.svelte.js";
   import TitleBar from "#lib/components/TitleBar.svelte";
+  import { Toaster } from "#lib/components/ui/sonner/index.js";
 
   let { data, children }: LayoutProps = $props();
 
@@ -18,6 +19,7 @@
 
   <!-- Content -->
   <main class="content">
+    <Toaster />
     {@render children()}
   </main>
 </div>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { LayoutProps } from "./$types";
   import TitleBar from "#lib/components/TitleBar.svelte";
+  import { Toaster } from "#lib/components/ui/sonner/index.js";
 
   let { data, children }: LayoutProps = $props();
 </script>
@@ -10,6 +11,7 @@
 
   <!-- Content -->
   <main class="content">
+    <Toaster />
     {@render children()}
   </main>
 </div>

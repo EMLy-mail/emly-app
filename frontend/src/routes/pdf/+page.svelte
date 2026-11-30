@@ -8,6 +8,7 @@
   import NativePDFViewer from "#lib/components/NativePDFViewer.svelte";
   import PdfjsViewer from "#lib/components/PdfjsViewer.svelte";
   import { settingsStore } from "#lib/stores/settings.svelte.js";
+  import { OpenPDF } from "#lib/wailsjs/go/main/App.js";
 
   let { data }: { data: PageData } = $props();
 
@@ -45,6 +46,15 @@
     }
   });
 
+  async function openExternally() {
+    try {
+      await OpenPDF(base64Data, filename);
+    } catch (e) {
+      logger.error("pdf_viewer: open externally failed", { error: String(e) });
+      toast.error(m.attachment_open_external_error());
+    }
+  }
+
   onDestroy(() => {
     if (blobUrl) URL.revokeObjectURL(blobUrl);
   });
@@ -56,9 +66,9 @@
   </div>
 {:else if blobUrl}
   {#if settingsStore.settings.pdfRenderer === "native"}
-    <NativePDFViewer src={blobUrl} {filename} {base64Data} />
+    <NativePDFViewer src={blobUrl} {filename} {base64Data} onOpenExternal={openExternally} />
   {:else}
-    <PdfjsViewer src={blobUrl} {filename} {base64Data} />
+    <PdfjsViewer src={blobUrl} {filename} {base64Data} onOpenExternal={openExternally} />
   {/if}
 {:else}
   <div class="state-page">
