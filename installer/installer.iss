@@ -1,6 +1,6 @@
 #define ApplicationName 'EMLy'
 #define ApplicationVersion GetVersionNumbersString('EMLy.exe')
-#define ApplicationVersion '2.2.9'
+#define ApplicationVersion '2.3.0_beta'
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
