@@ -14,6 +14,8 @@ export const sidebarOpen = writable<boolean>(true);
 export const bugReportDialogOpen = writable<boolean>(false);
 export const runningInDebugMode = writable<boolean>(false);
 export const hostIntegrityFailed = writable<boolean>(false);
+// True once the product status API reports end of life (enabled=false, mode="eol").
+export const productEndOfLife = writable<boolean>(false);
 // null = not yet determined (Updater/IPC check still running in the background).
 export const hostIntegrityStanding = writable<HostIntegrityStanding | null>(null);
 

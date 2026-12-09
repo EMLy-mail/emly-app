@@ -11,6 +11,7 @@
         runningInDebugMode,
         hostIntegrityFailed,
         hostIntegrityStanding,
+        productEndOfLife,
     } from "#lib/stores/app.js";
     import { onMount } from "svelte";
     import * as m from "#lib/paraglide/messages.js";
@@ -30,7 +31,8 @@
         Info,
         Music,
         TriangleAlert,
-        ShieldAlert
+        ShieldAlert,
+        MoonStar,
     } from "@lucide/svelte";
     import { Separator } from "#lib/components/ui/separator/index.js";
     import { toast } from "svelte-sonner";
@@ -53,6 +55,7 @@
     import { ensureExportFolderWritable } from "#lib/utils/export-folder-check.js";
     import { settingsResetStore } from "#lib/stores/settings-reset.svelte.js";
     import SettingsResetDialog from "#lib/components/SettingsResetDialog.svelte";
+    import ProductEolDialog from "#lib/components/ProductEolDialog.svelte";
 
     let versionInfo: utils.Config | null = $state(null);
     let isDebugerOn: boolean = $state(false);
@@ -209,10 +212,12 @@
                     {#if dev && $runningInDebugMode}
                         v{versionInfo?.EMLy.GUISemver}_{versionInfo?.EMLy
                             .GUIReleaseChannel}
+                        {#if $productEndOfLife}<MoonStar size="16" class="eol-moon" />{/if}
                         <debug><TriangleAlert size="16" /> DEBUG BUILD</debug>
                     {:else if dev}
                         v{versionInfo?.EMLy.GUISemver}_{versionInfo?.EMLy
                             .GUIReleaseChannel}
+                        {#if $productEndOfLife}<MoonStar size="16" class="eol-moon" />{/if}
                         <dev><TriangleAlert size="16" /> DEV BUILD</dev>
                     {:else if $hostIntegrityFailed}
                         v{versionInfo?.EMLy.GUISemver}_{versionInfo?.EMLy
@@ -223,6 +228,9 @@
                             .GUIReleaseChannel}
                     {:else}
                         v{versionInfo?.EMLy.GUISemver}
+                    {/if}
+                    {#if $productEndOfLife && !dev}
+                        <MoonStar size="16" class="eol-moon" />
                     {/if}
                 </version>
                 {#if versionInfo}
@@ -372,6 +380,8 @@
 
     <BugReportDialog />
 
+    <ProductEolDialog />
+
     <SettingsResetDialog
         open={settingsResetDialogOpen}
         entries={settingsResetStore.entries}
@@ -490,6 +500,13 @@
         color: var(--color-yellow-400);
         opacity: 1;
         font-weight: 600;
+    }
+
+    /* End-of-life marker: shown before the DEBUG/DEV pill, and after the
+       version in release builds. Lucide strokes with currentColor. */
+    version :global(.eol-moon) {
+        color: var(--color-yellow-400);
+        opacity: 1;
     }
 
     .version-wrapper {
