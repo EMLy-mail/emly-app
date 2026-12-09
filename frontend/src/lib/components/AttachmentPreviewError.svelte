@@ -19,13 +19,17 @@
     /** Shows the toast only the first time this key is seen. Tabs pass their
      *  id: viewers remount on every tab switch, which would re-toast. */
     toastKey?: string;
+    /** Raise the warning toast on mount (default true). The image viewers
+     *  turn it off: the error screen already says the file can't be opened. */
+    showToast?: boolean;
     /** Opens the file with the system's default application. */
     onOpenExternal: () => void | Promise<void>;
   }
 
-  let { viewerName, filename, toastKey, onOpenExternal }: Props = $props();
+  let { viewerName, filename, toastKey, showToast = true, onOpenExternal }: Props = $props();
 
   onMount(() => {
+    if (!showToast) return;
     if (toastKey) {
       if (toastedKeys.has(toastKey)) return;
       toastedKeys.add(toastKey);

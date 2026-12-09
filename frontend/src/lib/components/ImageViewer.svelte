@@ -26,11 +26,9 @@
     /** Attachment reference (raw bytes via AssetServer) or base64 data. */
     source: AttachmentSource;
     filename: string;
-    /** Owning tab, so the failure toast shows only on the tab's first view. */
-    tabId?: string;
   }
 
-  let { source, filename, tabId }: Props = $props();
+  let { source, filename }: Props = $props();
 
   let rotation = $state(0);
   let scale = $state(1);
@@ -270,7 +268,7 @@
       <AttachmentPreviewError
         viewerName={m.image_preview_error_viewer()}
         {filename}
-        toastKey={tabId}
+        showToast={false}
         onOpenExternal={openExternally}
       />
     {:else if displaySrc}

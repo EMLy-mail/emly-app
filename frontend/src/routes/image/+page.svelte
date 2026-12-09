@@ -240,6 +240,7 @@
       <AttachmentPreviewError
         viewerName={m.image_preview_error_viewer()}
         {filename}
+        showToast={false}
         onOpenExternal={openExternally}
       />
     {:else if error}
