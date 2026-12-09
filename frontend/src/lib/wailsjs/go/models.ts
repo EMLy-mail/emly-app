@@ -237,6 +237,24 @@ export namespace main {
 	        this.filename = source["filename"];
 	    }
 	}
+	export class ProductStatus {
+	    enabled: boolean;
+	    mode: string;
+	    reason?: string;
+	    until?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ProductStatus(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.enabled = source["enabled"];
+	        this.mode = source["mode"];
+	        this.reason = source["reason"];
+	        this.until = source["until"];
+	    }
+	}
 	export class ScreenshotResult {
 	    data: string;
 	    width: number;

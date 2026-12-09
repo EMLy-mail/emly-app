@@ -182,6 +182,18 @@ export function GetNearestDomainController(domain:string):Promise<utils.DomainCo
 export function GetPDFViewerData():Promise<main.PDFViewerData>;
 
 /**
+ * GetProductStatus returns the current product status. This is exposed to
+ * the frontend, which shows the end-of-life dialog at startup when Enabled
+ * is false and Mode is "eol".
+ * 
+ * TODO: fetch from the real product status API once it exists (reuse
+ * a.httpClient with a short timeout, like CheckBugReportAPI, and fall back
+ * to the normal status on any error so an unreachable API never shows the
+ * EOL notice). For now it returns a hard-coded EOL value.
+ */
+export function GetProductStatus():Promise<main.ProductStatus>;
+
+/**
  * GetStartupFile returns the file path if the app was launched with an email file argument.
  * Returns an empty string if no file was specified at startup.
  */
