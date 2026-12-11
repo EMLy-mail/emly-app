@@ -245,6 +245,17 @@ export function GetUpdaterADStatus() {
 }
 
 /**
+ * GetUpdaterConfig queries the EMLyUpdater service over its local named pipe
+ * for the remote configuration document it has loaded for this host
+ * (DocumentJSON is the JSON text, same schema as GET /v2/config). A failure -
+ * service not installed or not running, or an updater older than 1.6.0 that
+ * does not know the request - is an expected, recoverable condition.
+ */
+export function GetUpdaterConfig() {
+  return window['go']['main']['App']['GetUpdaterConfig']();
+}
+
+/**
  * GetUpdaterIPCStatus checks whether the EMLyUpdater service's IPC pipe is
  * active and returns a valid response, by issuing a real SystemInfo
  * request and inspecting the result. A failed round trip (service not

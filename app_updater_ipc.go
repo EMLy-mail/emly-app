@@ -44,6 +44,23 @@ func (a *App) GetUpdaterADStatus() (status updateripc.ADStatus, err error) {
 	return status, nil
 }
 
+// GetUpdaterConfig queries the EMLyUpdater service over its local named pipe
+// for the remote configuration document it has loaded for this host
+// (DocumentJSON is the JSON text, same schema as GET /v2/config). A failure -
+// service not installed or not running, or an updater older than 1.6.0 that
+// does not know the request - is an expected, recoverable condition.
+func (a *App) GetUpdaterConfig() (cfg updateripc.Config, err error) {
+	start := time.Now()
+	defer func() { canonicalLog("GetUpdaterConfig", start, err) }()
+
+	cfg, err = updateripc.GetConfig(context.Background())
+	if err != nil {
+		pkglogger.Warn("GetUpdaterConfig: updater IPC request failed", "error", err.Error())
+		return updateripc.Config{}, err
+	}
+	return cfg, nil
+}
+
 // UpdaterIPCStatus describes the health of the EMLyUpdater service's
 // named-pipe IPC, as observed by actually round-tripping a request over
 // it. This is distinct from GetEMLyUpdaterStatus (a local, unprivileged

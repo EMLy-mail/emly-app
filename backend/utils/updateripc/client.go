@@ -70,6 +70,57 @@ func GetADStatus(ctx context.Context) (ADStatus, error) {
 	}, nil
 }
 
+// GetConfig asks the EMLyUpdater service for the remote configuration
+// document it has loaded for this host. An updater older than 1.6.0 does not
+// know the request and answers ERROR_CODE_BAD_REQUEST, which surfaces here as
+// an error: like a missing service, an expected and recoverable condition.
+// MinCompatibleUpdaterVersion is deliberately not raised for this, so
+// SystemInfo/ADStatus keep working against those older updaters.
+func GetConfig(ctx context.Context) (Config, error) {
+	req := &ipcpb.Envelope{
+		ProtocolVersion: protocolVersion,
+		SenderVersion:   version(),
+		Body:            &ipcpb.Envelope_ConfigRequest{ConfigRequest: &ipcpb.ConfigRequest{}},
+	}
+	resp, meta, err := request(ctx, req)
+	if err != nil {
+		return Config{Meta: meta}, err
+	}
+	return configFromResponse(resp, meta)
+}
+
+// configFromResponse maps a ConfigResponse envelope to Config. Split from
+// GetConfig so the mapping is testable without a pipe.
+func configFromResponse(resp *ipcpb.Envelope, meta IPCMeta) (Config, error) {
+	c := resp.GetConfigResponse()
+	if c == nil {
+		return Config{Meta: meta}, fmt.Errorf("updateripc: expected ConfigResponse, got %T", resp.GetBody())
+	}
+	return Config{
+		DocumentJSON:    string(c.GetDocumentJson()),
+		Revision:        c.GetRevision(),
+		GeneratedAt:     c.GetGeneratedAt(),
+		FetchedAt:       c.GetFetchedAt(),
+		Source:          configSource(c.GetSource()),
+		Stale:           c.GetStale(),
+		HostWhitelisted: c.GetHostWhitelisted(),
+		Meta:            meta,
+	}, nil
+}
+
+func configSource(s ipcpb.ConfigResponse_Source) string {
+	switch s {
+	case ipcpb.ConfigResponse_REMOTE:
+		return "remote"
+	case ipcpb.ConfigResponse_CACHE:
+		return "cache"
+	case ipcpb.ConfigResponse_DEFAULT:
+		return "default"
+	default:
+		return "unspecified"
+	}
+}
+
 // request performs one dial → verify → write → read → close exchange,
 // returning the raw response envelope alongside an IPCMeta snapshot of the
 // exchange's wire-level diagnostics. meta is always returned (even on
