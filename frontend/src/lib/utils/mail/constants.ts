@@ -51,22 +51,27 @@ function buildIframeHTML({ dark, linksEnabled }: { dark: boolean; linksEnabled: 
 
   const scrollbarThumb = dark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.2)';
   const scrollbarThumbHover = dark ? 'rgba(255, 255, 255, 0.35)' : 'rgba(0, 0, 0, 0.4)';
+  // Same look as the app's scrollbars in routes/layout.css (widens on hover).
   const scrollbarStyles =
     dark === linksEnabled
       ? `
   ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+    width: 12px;
+    height: 12px;
   }
   ::-webkit-scrollbar-track {
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: ${scrollbarThumb};
+    background-color: ${scrollbarThumb};
+    background-clip: padding-box;
+    border: 3px solid transparent;
     border-radius: 6px;
   }
-  ::-webkit-scrollbar-thumb:hover {
-    background: ${scrollbarThumbHover};
+  ::-webkit-scrollbar-thumb:hover,
+  ::-webkit-scrollbar-thumb:active {
+    background-color: ${scrollbarThumbHover};
+    border-width: 1px;
   }
   ::-webkit-scrollbar-corner {
     background: transparent;

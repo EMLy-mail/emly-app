@@ -385,27 +385,3 @@
         {/if}
     </Dialog.Content>
 </Dialog.Root>
-
-<style>
-    :global(.custom-scrollbar::-webkit-scrollbar) {
-        width: 6px;
-        height: 6px;
-    }
-
-    :global(.custom-scrollbar::-webkit-scrollbar-track) {
-        background: transparent;
-    }
-
-    :global(.custom-scrollbar::-webkit-scrollbar-thumb) {
-        background: var(--border);
-        border-radius: 6px;
-    }
-
-    :global(.custom-scrollbar::-webkit-scrollbar-thumb:hover) {
-        background: var(--muted-foreground);
-    }
-
-    :global(.custom-scrollbar::-webkit-scrollbar-corner) {
-        background: transparent;
-    }
-</style>

@@ -865,28 +865,6 @@
         color: var(--muted-foreground);
     }
 
-    ::-webkit-scrollbar {
-        width: 6px;
-        height: 6px;
-    }
-
-    ::-webkit-scrollbar-track {
-        background: transparent;
-    }
-
-    ::-webkit-scrollbar-thumb {
-        background: var(--border);
-        border-radius: 6px;
-    }
-
-    ::-webkit-scrollbar-thumb:hover {
-        background: var(--muted-foreground);
-    }
-
-    ::-webkit-scrollbar-corner {
-        background: transparent;
-    }
-
     .pec-badge {
         display: inline-flex;
         align-items: center;

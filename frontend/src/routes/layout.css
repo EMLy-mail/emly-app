@@ -123,3 +123,31 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Scrollbars. The bar always reserves 12px and the thumb fills it, so the whole
+   width can be grabbed; a transparent border makes the thumb look 6px wide and
+   shrinks on hover. Changing the bar's own width instead would shift the content.
+   Use background-color, not the shorthand, which would reset background-clip.
+   The email iframe has its own copy in lib/utils/mail/constants.ts. */
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--border);
+  background-clip: padding-box;
+  border: 3px solid transparent;
+  border-radius: 6px;
+}
+
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--muted-foreground);
+  border-width: 1px;
+}

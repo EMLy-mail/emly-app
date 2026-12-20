@@ -482,22 +482,4 @@
       transform: rotate(360deg);
     }
   }
-
-  .content-area::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
-  }
-
-  .content-area::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  .content-area::-webkit-scrollbar-thumb {
-    background: var(--border);
-    border-radius: 6px;
-  }
-
-  .content-area::-webkit-scrollbar-thumb:hover {
-    background: var(--muted-foreground);
-  }
 </style>
