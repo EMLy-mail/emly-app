@@ -9,25 +9,27 @@
     import { MoonStar } from "@lucide/svelte";
     import * as AlertDialog from "#lib/components/ui/alert-dialog/index.js";
     import * as m from "#lib/paraglide/messages.js";
-    import { GetProductStatus } from "#lib/wailsjs/go/main/App.js";
     import { productEndOfLife } from "#lib/stores/app.js";
+    import {
+        ensureUpdaterConfigLoaded,
+        productEolFromConfig,
+    } from "#lib/utils/updaterConfig.js";
 
     let open = $state(false);
     let reason = $state<string | null>(null);
 
+    // EOL comes from the updater's remote config (control.app: enabled=false,
+    // mode="eol"), read over IPC. If the updater is missing/stopped, the IPC
+    // is not responding or the request fails, the config is null and no
+    // warning is shown: a failed check must never block the app.
     onMount(async () => {
         if (checked) return;
         checked = true;
-        try {
-            const status = await GetProductStatus();
-            if (!status.enabled && status.mode === "eol") {
-                productEndOfLife.set(true);
-                reason = status.reason ?? null;
-                open = true;
-            }
-        } catch (err) {
-            // A failed status check must never block the app.
-            console.warn("product status check failed", err);
+        const eol = productEolFromConfig(await ensureUpdaterConfigLoaded());
+        if (eol) {
+            productEndOfLife.set(true);
+            reason = eol.reason;
+            open = true;
         }
     });
 </script>

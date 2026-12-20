@@ -170,6 +170,7 @@
   "settings_danger_debugger_protection_info": "Info: This actions are currently not configurable and is always enabled for non-internal builds.",
   "settings_danger_host_integrity_label": "Enable device eligibility check",
   "settings_danger_host_integrity_hint": "Enables the integrity check to make sure EMLy runs on approved certified devices.",
+  "settings_danger_host_integrity_managed_info": "Managed by the EMLy Updater's remote configuration: it cannot be changed from here while the Updater is reachable.",
   "settings_danger_host_integrity_info": "Info: This actions are currently not configurable and is always enabled for non-internal builds.",
   "version_host_integrity_check_failed_version_info": "UNSUPPORTED DEVICE",
   "bugreport_title": "Report a Bug",

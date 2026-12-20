@@ -167,6 +167,7 @@
   "settings_danger_debugger_protection_info": "Info: Queste azioni non sono attualmente configurabili e sono sempre abilitate per le build non-interne.",
   "settings_danger_host_integrity_label": "Abilita controllo idoneità dispositivo",
   "settings_danger_host_integrity_hint": "Avvisa all'avvio se EMLy viene eseguito su un dispositivo che non è designato per il suo caso d'uso.",
+  "settings_danger_host_integrity_managed_info": "Gestito dalla configurazione remota di EMLy Updater: non è modificabile da qui finché l'Updater è raggiungibile.",
   "settings_danger_host_integrity_info": "Info: Queste azioni non sono attualmente configurabili e sono sempre abilitate per le build non-interne.",
   "version_host_integrity_check_failed_version_info": "DISPOSITIVO NON SUPPORTATO",
   "bugreport_title": "Segnala un Bug",

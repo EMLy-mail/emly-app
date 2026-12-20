@@ -17,6 +17,7 @@
         GetUpdaterSystemInfo,
     } from "#lib/wailsjs/go/main/App.js";
     import { settingsStore } from "#lib/stores/settings.svelte.js";
+    import { hostIntegrityPolicy } from "#lib/stores/host-integrity-policy.svelte.js";
     import { runningInDebugMode } from "#lib/stores/app.js";
     import { systemInfoStore } from "#lib/stores/system-info.svelte.js";
     import { updaterStatusStore } from "#lib/stores/updater-status.svelte.js";
@@ -27,6 +28,10 @@
         type HostIntegrityStanding,
     } from "#lib/utils/hostIntegrity.js";
     import { logIPCRequest, logIPCResponse, logIPCError } from "#lib/utils/ipcLog.js";
+    import {
+        loadUpdaterConfig,
+        applyHostIntegrityPolicyFromConfig,
+    } from "#lib/utils/updaterConfig.js";
 
     let { open = $bindable(false) }: { open: boolean } = $props();
 
@@ -61,13 +66,20 @@
             const hostname = machineData?.Hostname ?? "";
             const adDomain = machineData?.ADDomain ?? "";
 
-            const hostnameOk = evaluateHostname(hostname);
-            const adDomainOk = isInsideTREGCCADDomain(adDomain);
-
             const updaterInstalled = !!updaterStatusStore.installed;
             const updaterRunning = !!updaterStatusStore.running;
             const ipcInstalled = !!updaterStatusStore.ipcActive;
             const ipcResponding = !!updaterStatusStore.ipcValid;
+
+            // A fresh copy of the remote host integrity policy (enabled +
+            // whitelist) before evaluating against it. Never
+            // throws; without an answer the last known policy stays.
+            if (ipcInstalled && ipcResponding) {
+                applyHostIntegrityPolicyFromConfig(await loadUpdaterConfig());
+            }
+
+            const hostnameOk = evaluateHostname(hostname);
+            const adDomainOk = isInsideTREGCCADDomain(adDomain);
 
             let crossCheckOk = false;
             if (ipcInstalled && ipcResponding) {
@@ -98,9 +110,11 @@
             // of a debug build forces a Limited standing regardless of
             // every other result.
             const isDebugBuild = $runningInDebugMode;
+            // The remote config's `enabled` wins over the toggle when in force.
             const hostIntegrityToggleOk =
-                settingsStore.settings.enableHostIntegrityCheck ||
-                isDebugBuild;
+                hostIntegrityPolicy.isCheckEnabled(
+                    settingsStore.settings.enableHostIntegrityCheck,
+                ) || isDebugBuild;
 
             const standing = deriveHostIntegrityStanding({
                 hostnameOk,

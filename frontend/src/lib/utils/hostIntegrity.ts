@@ -1,5 +1,9 @@
+import { hostIntegrityPolicy } from "#lib/stores/host-integrity-policy.svelte.js";
+
 export const hostnameRegex = /^(PCRM|RM|CB|VMCB|SU|CH)\d+$/i;
 
+// Built-in whitelist: used until the remote config (hostIntegrity.whitelist
+// .hostnames, read over IPC) provides one, which then replaces it.
 export const hostnameWhitelist = [
     "STRAN1-PC",
     "COSE1-PC",
@@ -29,7 +33,21 @@ export const isDevMachine = (hostname: string, adDomain: string): boolean => {
 }
 
 export const evaluateHostname = (hostname: string): boolean => {
-    if (hostnameWhitelist.includes(hostname)) {
+    const policy = hostIntegrityPolicy.remote;
+    const remoteHostnames = policy?.hostnames;
+    if (remoteHostnames) {
+        // Case-insensitive, as the updater matches it.
+        const lower = hostname.toLowerCase();
+        if (remoteHostnames.some((h) => h.toLowerCase() === lower)) {
+            return true;
+        }
+    } else if (hostnameWhitelist.includes(hostname)) {
+        return true;
+    }
+
+    // The updater's own match of hostIntegrity.whitelist, which also covers
+    // the HWID list EMLy cannot evaluate itself.
+    if (policy?.hostWhitelisted) {
         return true;
     }
 

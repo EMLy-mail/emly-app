@@ -82,10 +82,10 @@
     // just right after the initial check, since the fuller Updater/IPC
     // cross-check can upgrade the standing to "limited" later in the
     // background (see hostIntegrityCheck.ts).
+    // Also closes it if the remote config's policy, applied in the
+    // background, then whitelists this host or disables the check.
     $effect(() => {
-        if ($hostIntegrityFailed) {
-            hostIntegrityDialogOpen = true;
-        }
+        hostIntegrityDialogOpen = $hostIntegrityFailed;
     });
 
     $effect(() => {
@@ -109,7 +109,17 @@
     onMount(async () => {
         // Log the entire local storage
         console.log("Local Storage Contents:");
-        console.log(localStorage);
+        const storageDump: Record<string, unknown> = { ...localStorage };
+        try {
+            // Stored as a JSON string: parse it so the log shows an object
+            // instead of a string full of escaped quotes.
+            storageDump.emly_gui_settings = JSON.parse(
+                localStorage.getItem("emly_gui_settings") ?? "null",
+            );
+        } catch {
+            // Not valid JSON: keep the raw string in the log.
+        }
+        console.dir(storageDump);
         if (dev) dangerZoneEnabled.set(true);
         if (browser && isDebbugerProtectionOn) {
             detectDebugging();

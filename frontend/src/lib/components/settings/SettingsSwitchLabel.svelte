@@ -60,7 +60,7 @@
     <Switch
       bind:checked={featureBool}
       class="cursor-pointer hover:cursor-pointer"
-      disabled={runningInDevMode && !(machineData && isDevMachine(machineData.Hostname, machineData.ADDomain))}
+      disabled={disabled || (runningInDevMode && !(machineData && isDevMachine(machineData.Hostname, machineData.ADDomain)))}
     />
   </div>
   <div class="text-xs text-muted-foreground">

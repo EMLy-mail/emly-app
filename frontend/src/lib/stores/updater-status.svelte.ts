@@ -16,6 +16,20 @@ class UpdaterStatusStore {
     ipcValid = $state<boolean | null>(null);
     checkingIPCStatus = $state(false);
 
+    #startupCheck: Promise<void> | null = null;
+
+    // Runs refreshUpdaterStatus + checkUpdaterIPCStatus once per session and
+    // shares the result, so the startup consumers (host integrity standing,
+    // updater config / EOL check) never repeat the round trips. A manual
+    // re-check (e.g. the safety check dialog) calls the two methods directly.
+    ensureChecked(): Promise<void> {
+        this.#startupCheck ??= (async () => {
+            await this.refreshUpdaterStatus();
+            await this.checkUpdaterIPCStatus();
+        })();
+        return this.#startupCheck;
+    }
+
     async refreshUpdaterStatus() {
         this.checkingStatus = true;
         // Sleep for 250ms

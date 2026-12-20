@@ -36,6 +36,7 @@
         parseReleaseChannel,
     } from "#lib/stores/settings.svelte.js";
     import * as m from "#lib/paraglide/messages.js";
+    import { hostIntegrityPolicy } from "#lib/stores/host-integrity-policy.svelte.js";
     import { setLocale } from "#lib/paraglide/runtime.js";
     import { mailState } from "#lib/stores/mail-state.svelte.js";
     import { dev } from "$app/env";
@@ -1088,15 +1089,29 @@
 
                     <Separator />
 
-                    <SettingsSwitchLabel
-                        bind:featureBool={form.enableHostIntegrityCheck}
-                        labelText={m.settings_danger_host_integrity_label()}
-                        hintText={m.settings_danger_host_integrity_hint()}
-                        infoText={m.settings_danger_host_integrity_info()}
-                        type="danger-bypass"
-                        runningInDevMode={!runningInDevMode}
-                        machineData={machineData}
-                    />
+                    {#if hostIntegrityPolicy.managedByRemote}
+                        <!-- The remote config's value wins while in force:
+                             shown read-only, the stored toggle is left
+                             untouched for when the IPC is unavailable. -->
+                        <SettingsSwitchLabel
+                            featureBool={hostIntegrityPolicy.remote?.enabled ?? false}
+                            labelText={m.settings_danger_host_integrity_label()}
+                            hintText={m.settings_danger_host_integrity_hint()}
+                            infoText={m.settings_danger_host_integrity_managed_info()}
+                            type="danger-bypass"
+                            disabled
+                        />
+                    {:else}
+                        <SettingsSwitchLabel
+                            bind:featureBool={form.enableHostIntegrityCheck}
+                            labelText={m.settings_danger_host_integrity_label()}
+                            hintText={m.settings_danger_host_integrity_hint()}
+                            infoText={m.settings_danger_host_integrity_info()}
+                            type="danger-bypass"
+                            runningInDevMode={!runningInDevMode}
+                            machineData={machineData}
+                        />
+                    {/if}
 
                     <Separator />
 
