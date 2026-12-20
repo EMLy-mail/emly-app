@@ -12,6 +12,9 @@ var version string
 // SetLibraryPath is a no-op: this build cannot load libheif.
 func SetLibraryPath(string) {}
 
+// LibraryPresent is always false: this build cannot use libheif.
+func LibraryPresent() bool { return false }
+
 func load() error { return ErrUnavailable }
 
 // Decode always fails: this build cannot load libheif (see package doc).

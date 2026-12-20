@@ -228,6 +228,21 @@ func defaultLibraryPath() (string, error) {
 	return filepath.Join(filepath.Dir(exe), DLLName), nil
 }
 
+// LibraryPresent reports whether libheif.dll exists where load() would look
+// for it. Unlike Available it never loads the DLL, so it is cheap enough for
+// a startup check and keeps the lazy, first-HEIC-only load intact.
+func LibraryPresent() bool {
+	path := libraryPath
+	if path == "" {
+		var err error
+		if path, err = defaultLibraryPath(); err != nil {
+			return false
+		}
+	}
+	info, err := os.Stat(path)
+	return err == nil && !info.IsDir()
+}
+
 func load() error {
 	loadOnce.Do(func() {
 		path := libraryPath

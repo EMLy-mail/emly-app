@@ -339,6 +339,7 @@
   "layout_eol_thanks": "Un grande ringraziamento a tuttə che hanno testato e utilizzato questo prodotto.",
   "layout_eol_understood": "Fine",
   "host_integrity_partial_toast": "L'installazione attuale di EMLy è parzialmente configurata.",
+  "heif_library_missing_toast": "Un componente delle immagini di EMLy è mancante: le immagini HEIC/HEIF verranno aperte con prestazioni ridotte.",
   "layout_report_issue_label": "Segnala un problema",
   "layout_privacy_policy_label": "Informativa sulla Privacy",
   "attachment_default_open_toast": "EMLy non può aprire questo file. Vuoi scaricarlo?",

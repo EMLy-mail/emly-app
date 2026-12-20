@@ -318,6 +318,15 @@ export function IsDebuggerRunning() {
 }
 
 /**
+ * IsHeifLibraryPresent reports whether libheif.dll ships next to EMLy.exe.
+ * Checked by the frontend at startup to warn that HEIC/HEIF previews fall
+ * back to the slower WASM decoder. Presence only: the DLL is not loaded here.
+ */
+export function IsHeifLibraryPresent() {
+  return window['go']['main']['App']['IsHeifLibraryPresent']();
+}
+
+/**
  * OpenAttachmentEMLWindow opens the EML attachment at index of filePath in a
  * new EMLy window.
  */

@@ -45,6 +45,7 @@
         IsDebuggerRunning,
         QuitApp,
         IsAppInDebugMode,
+        IsHeifLibraryPresent,
     } from "#lib/wailsjs/go/main/App.js";
     import {
         settingsStore,
@@ -153,6 +154,7 @@
         // the integrity check's IPC round trips, so it genuinely runs
         // concurrently rather than only after integrity resolves.
         void ensureExportFolderWritable();
+        void warnIfHeifLibraryMissing();
 
         if (!hostIntegrityChecked) {
             hostIntegrityChecked = true;
@@ -162,6 +164,20 @@
             await ensureHostIntegrityChecked();
         }
     });
+
+    // libheif.dll decodes HEIC/HEIF natively; without it the viewer falls
+    // back to libheif-js (WASM), which works but is much slower. Presence
+    // check only (the DLL stays lazily loaded on the first HEIC), and not
+    // awaited so it never delays startup.
+    async function warnIfHeifLibraryMissing() {
+        try {
+            if (!(await IsHeifLibraryPresent())) {
+                toast.warning(m.heif_library_missing_toast());
+            }
+        } catch (e) {
+            console.error("libheif presence check failed", e);
+        }
+    }
 
     async function detectDebugging() {
         if (!browser) return;

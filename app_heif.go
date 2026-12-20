@@ -47,6 +47,13 @@ func heifToDisplayJPEG(data []byte, filename string) (out []byte, converted bool
 	return jpg, true
 }
 
+// IsHeifLibraryPresent reports whether libheif.dll ships next to EMLy.exe.
+// Checked by the frontend at startup to warn that HEIC/HEIF previews fall
+// back to the slower WASM decoder. Presence only: the DLL is not loaded here.
+func (a *App) IsHeifLibraryPresent() bool {
+	return heif.LibraryPresent()
+}
+
 var logHeifStatusOnce sync.Once
 
 func logHeifStatus() {
