@@ -112,6 +112,8 @@
             <ContextMenu.Root>
                 <ContextMenu.Trigger
                     class={isActive ? "tab-item active" : "tab-item"}
+                    style={{ "--tab-group-color": tab.color }}
+                    data-group={mailState.continuesGroup(i + 1) ? "joined" : "end"}
                     role="tab"
                     aria-selected={isActive}
                     onclick={() => mailState.setActiveTab(tab.id)}
@@ -137,33 +139,36 @@
                         <X size="11" strokeWidth={2.5} />
                     </button>
                 </ContextMenu.Trigger>
+                <!-- onSelect, not onclick: the action can disable its own item (e.g. only one
+                     tab left), and bits-ui won't close the menu if the item is already
+                     disabled when its click handler runs, which is after onclick. -->
                 <ContextMenu.Content>
                     <ContextMenu.Item
-                        onclick={() => mailState.removeTab(tab.id)}
+                        onSelect={() => mailState.removeTab(tab.id)}
                     >
                         {m.tabs_context_close()}
                     </ContextMenu.Item>
                     <ContextMenu.Item
                         disabled={mailState.tabs.length <= 1}
-                        onclick={() => mailState.closeOtherTabs(tab.id)}
+                        onSelect={() => mailState.closeOtherTabs(tab.id)}
                     >
                         {m.tabs_context_close_others()}
                     </ContextMenu.Item>
                     <ContextMenu.Separator />
                     <ContextMenu.Item
                         disabled={i === 0}
-                        onclick={() => mailState.closeTabsToLeft(tab.id)}
+                        onSelect={() => mailState.closeTabsToLeft(tab.id)}
                     >
                         {m.tabs_context_close_left()}
                     </ContextMenu.Item>
                     <ContextMenu.Item
                         disabled={i === mailState.tabs.length - 1}
-                        onclick={() => mailState.closeTabsToRight(tab.id)}
+                        onSelect={() => mailState.closeTabsToRight(tab.id)}
                     >
                         {m.tabs_context_close_right()}
                     </ContextMenu.Item>
                     <ContextMenu.Separator />
-                    <ContextMenu.Item onclick={() => mailState.closeAllTabs()}>
+                    <ContextMenu.Item onSelect={() => mailState.closeAllTabs()}>
                         {m.tabs_context_close_all()}
                     </ContextMenu.Item>
                 </ContextMenu.Content>
@@ -294,6 +299,24 @@
         border-color: var(--border);
         color: var(--foreground);
         z-index: 1;
+    }
+
+    /* Tabs of the same mail (the mail and its attachments) are underlined with a
+       shared color, like Chrome's tab groups. "joined" tabs stretch the line
+       over the strip's 2px gap so it runs unbroken to the next tab. */
+    :global(.tab-item)::after {
+        content: "";
+        position: absolute;
+        left: -1px;
+        right: -1px;
+        bottom: 1px;
+        height: 2px;
+        background: var(--tab-group-color);
+        pointer-events: none;
+    }
+
+    :global(.tab-item[data-group="joined"])::after {
+        right: -3px;
     }
 
     .tab-icon {
