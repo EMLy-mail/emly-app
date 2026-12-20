@@ -238,7 +238,7 @@
                 </Dialog.Description>
             </Dialog.Header>
 
-            <div class="grid gap-4 py-4 overflow-y-auto flex-1 min-h-0 custom-scrollbar px-1 pb-2 mb-2">
+            <div class="grid gap-4 py-4 overflow-y-auto flex-1 min-h-0 px-1 pb-2 mb-2">
                 {#if uploadError}
                     <div
                         class="flex items-start gap-2 bg-yellow-500/10 border border-yellow-500/30 rounded-md p-3"
@@ -293,7 +293,7 @@
                     </Dialog.Description>
                 </Dialog.Header>
 
-                <div class="grid gap-4 py-4 overflow-y-auto flex-1 min-h-0 custom-scrollbar px-1 pb-2 mb-2">
+                <div class="grid gap-4 py-4 overflow-y-auto flex-1 min-h-0 px-1 pb-2 mb-2">
                     <div class="grid gap-2">
                         <Label for="bug-name">{m.bugreport_name_label()}</Label>
                         <Input

@@ -616,7 +616,7 @@
     .panel {
         background: var(--card);
         border: 1px solid var(--border);
-        border-radius: 14px;
+        border-radius: 4px;
         overflow: hidden;
         position: relative;
     }
@@ -763,12 +763,7 @@
         background: #0d0d0d;
         position: relative;
         min-height: 200px;
-        border-radius: 0 0 14px 14px;
         overflow: hidden;
-    }
-
-    .embedded .email-body-wrapper {
-        border-radius: 0;
     }
 
     .email-body-wrapper.light-theme {

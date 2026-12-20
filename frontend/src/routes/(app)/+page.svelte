@@ -172,8 +172,7 @@
     height: 100%;
     min-height: 0;
     display: flex;
-    gap: 12px;
-    padding: 12px;
+    padding: 3px;
     box-sizing: border-box;
     overflow: hidden;
   }
@@ -184,7 +183,6 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 12px;
   }
 
   /* ── Unified tabbed panel ── */
@@ -195,7 +193,7 @@
     flex-direction: column;
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: 14px;
+    border-radius: 4px;
     overflow: hidden;
   }
 
@@ -209,7 +207,6 @@
     justify-content: center;
     background: color-mix(in srgb, var(--background) 60%, transparent);
     backdrop-filter: blur(4px);
-    border-radius: 14px;
   }
 
   :global(.spinner) {
