@@ -16,6 +16,7 @@
   import { logger } from "#lib/utils/logger.js";
   import { saveAttachmentNatively } from "#lib/utils/attachment-download.js";
   import { toDisplayableImageSrc, mimeTypeForFilename } from "#lib/utils/image-decode.js";
+  import { disabledHeicExtension } from "#lib/utils/heic-support.js";
   import AttachmentPreviewError from "#lib/components/AttachmentPreviewError.svelte";
   import { OpenImage } from "#lib/wailsjs/go/main/App.js";
 
@@ -27,6 +28,8 @@
   let rotation = $state(0);
   let scale = $state(1);
   let error = $state("");
+  /** Cause shown on the error screen; undefined keeps its generic text. */
+  let errorCause = $state<string>();
   let loading = $state(true);
   let translateX = $state(0);
   let translateY = $state(0);
@@ -52,6 +55,15 @@
         // Adjust title
         document.title = filename + " - EMLy " + m.image_viewer_title();
         sidebarOpen.set(false);
+
+        // HEIC/HEIF turned off in Settings: say so, without decoding.
+        const disabledExt = disabledHeicExtension(filename);
+        if (disabledExt) {
+          logger.info("image_viewer: extension disabled in settings", { filename });
+          errorCause = m.preview_error_extension_disabled({ ext: disabledExt });
+          error = errorCause;
+          return;
+        }
 
         if (!imageData) throw new Error("empty file");
 
@@ -241,6 +253,7 @@
         viewerName={m.image_preview_error_viewer()}
         {filename}
         showToast={false}
+        cause={errorCause}
         onOpenExternal={openExternally}
       />
     {:else if error}

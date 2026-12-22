@@ -2,7 +2,9 @@ package main
 
 import (
 	"bytes"
+	"encoding/base64"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"emly/backend/utils/heif"
@@ -39,5 +41,40 @@ func TestHeifToDisplayJPEG(t *testing.T) {
 	}
 	if !converted && !bytes.Equal(out, sample) {
 		t.Fatal("without libheif the original bytes must be returned")
+	}
+}
+
+func TestReadImageViewerDataHeifRawExtensions(t *testing.T) {
+	sample, err := os.ReadFile("backend/utils/heif/testdata/example.heic")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "photo.HEIC")
+	if err := os.WriteFile(path, sample, 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		name string
+		raw  []string
+		want bool // original bytes expected
+	}{
+		{"heic disabled", []string{"heic"}, true},
+		{"only heif disabled", []string{"heif"}, !heif.Available()},
+		{"nothing disabled", nil, !heif.Available()},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := readImageViewerData(path, tc.raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			data, err := base64.StdEncoding.DecodeString(got.Data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if bytes.Equal(data, sample) != tc.want {
+				t.Fatalf("original bytes returned = %v, want %v", !tc.want, tc.want)
+			}
+		})
 	}
 }

@@ -16,6 +16,7 @@
     type AttachmentSource,
     attachmentSourceToBlob,
   } from "#lib/utils/mail/attachment-source.js";
+  import { disabledHeicExtension } from "#lib/utils/heic-support.js";
   import "#lib/styles/viewer-toolbar.css";
   import { toast } from "svelte-sonner";
   import AttachmentPreviewError from "#lib/components/AttachmentPreviewError.svelte";
@@ -40,6 +41,8 @@
   let displaySrc = $state("");
   let decoding = $state(true);
   let decodeError = $state("");
+  /** Cause shown on the error screen; undefined keeps its generic text. */
+  let errorCause = $state<string>();
   /** Set only for HEIC/HEIF or mislabeled TIFF: the converted JPEG to offer on download,
    *  since most systems can't open the original format directly. */
   let downloadOverride: { base64: string; filename: string } | undefined;
@@ -52,6 +55,15 @@
   let startY = 0;
 
   onMount(async () => {
+    // HEIC/HEIF turned off in Settings: say so, without fetching or decoding.
+    const disabledExt = disabledHeicExtension(filename);
+    if (disabledExt) {
+      errorCause = m.preview_error_extension_disabled({ ext: disabledExt });
+      decodeError = errorCause;
+      decoding = false;
+      return;
+    }
+
     // Convert to a displayable <img> src: an object URL of the raw bytes for
     // regular formats (no base64 copy in the renderer), or a decoded JPEG
     // for HEIC/HEIF/TIFF (which the browser can't render natively). With
@@ -269,6 +281,7 @@
         viewerName={m.image_preview_error_viewer()}
         {filename}
         showToast={false}
+        cause={errorCause}
         onOpenExternal={openExternally}
       />
     {:else if displaySrc}

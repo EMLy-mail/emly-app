@@ -18,6 +18,7 @@ import {
 } from '#lib/wailsjs/go/main/App.js';
 import { type AttachmentSource, isAttachmentRef } from './attachment-source';
 import { settingsStore } from '#lib/stores/settings.svelte.js';
+import { disabledHeicExtension } from '#lib/utils/heic-support.js';
 import { mailState } from '#lib/stores/mail-state.svelte.js';
 import { toast } from 'svelte-sonner';
 import * as m from '#lib/paraglide/messages.js';
@@ -85,11 +86,15 @@ export async function openImageAttachment(
   filename: string
 ): Promise<AttachmentHandlerResult> {
   try {
-    if (settingsStore.settings.openAttachmentsAsTab && settingsStore.settings.enableTabMode && settingsStore.settings.useBuiltinPreview) {
+    // A HEIC/HEIF disabled in Settings always goes to the built-in viewer:
+    // that is where the "support disabled" screen lives.
+    const useBuiltinPreview =
+      settingsStore.settings.useBuiltinPreview || disabledHeicExtension(filename) !== null;
+    if (settingsStore.settings.openAttachmentsAsTab && settingsStore.settings.enableTabMode && useBuiltinPreview) {
       mailState.addImageTab(filename, source);
       return { success: true };
     }
-    if (settingsStore.settings.useBuiltinPreview) {
+    if (useBuiltinPreview) {
       if (isAttachmentRef(source)) {
         await OpenAttachmentImageWindow(source.filePath, source.index, filename);
       } else {

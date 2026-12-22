@@ -323,27 +323,35 @@ func findImageViewerPath() string {
 // GetImageViewerData checks CLI arguments and returns image data if running in image viewer mode.
 // This is called by the viewer page on startup to get the image to display.
 //
+// Parameters:
+//   - rawExtensions: extensions (no dot) returned as their original bytes,
+//     skipping the HEIC/HEIF to JPEG conversion: the ones the user disabled
+//
 // Returns:
 //   - *ImageViewerData: Image data if in viewer mode, nil otherwise
 //   - error: Error if reading the image file fails
-func (a *App) GetImageViewerData() (*ImageViewerData, error) {
+func (a *App) GetImageViewerData(rawExtensions []string) (*ImageViewerData, error) {
 	filePath := findImageViewerPath()
 	if filePath == "" {
 		return nil, nil
 	}
-	return readImageViewerData(filePath)
+	return readImageViewerData(filePath, rawExtensions)
 }
 
 // readImageViewerData reads the image at filePath for the viewer window.
 // HEIC/HEIF is converted to JPEG here (see heifToDisplayJPEG); Filename stays
 // the original name, and the frontend, seeing JPEG bytes behind a .heic name,
-// offers the JPEG with a .jpg name on download.
-func readImageViewerData(filePath string) (*ImageViewerData, error) {
+// offers the JPEG with a .jpg name on download. Files whose extension is in
+// rawExtensions are never converted.
+func readImageViewerData(filePath string, rawExtensions []string) (*ImageViewerData, error) {
 	data, err := os.ReadFile(filePath)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read image file: %w", err)
 	}
-	data, _ = heifToDisplayJPEG(data, filePath)
+	ext := strings.ToLower(strings.TrimPrefix(filepath.Ext(filePath), "."))
+	if !slices.Contains(rawExtensions, ext) {
+		data, _ = heifToDisplayJPEG(data, filePath)
+	}
 	// Return as base64 for consistent frontend handling
 	return &ImageViewerData{
 		Data:     base64.StdEncoding.EncodeToString(data),
@@ -385,7 +393,7 @@ func (a *App) GetPDFViewerData() (*PDFViewerData, error) {
 func (a *App) GetViewerData() (*ViewerData, error) {
 	// Check for image viewer mode
 	if filePath := findImageViewerPath(); filePath != "" {
-		imageData, err := readImageViewerData(filePath)
+		imageData, err := readImageViewerData(filePath, nil)
 		if err != nil {
 			return nil, err
 		}

@@ -402,6 +402,7 @@
   "image_preview_error_viewer": "EMLy Image Previewer",
   "pdf_preview_error_viewer": "EMLy PDF Previewer",
   "preview_error_cause": "The file may be empty, corrupted, or in an unsupported format.",
+  "preview_error_extension_disabled": "Support for the .{ext} extension has been disabled for support reasons.",
   "preview_error_open_prefix": "To open the file in the default app,",
   "preview_error_open_link": "click here",
   "attachment_opening_external_toast": "Opening the file in the default app...",

@@ -5,6 +5,8 @@ import { applyTheme, getStoredTheme } from "#lib/utils/theme.js";
 import { setLocale } from "#lib/paraglide/runtime.js";
 
 const STORAGE_KEY = "emly_gui_settings";
+/** Set once the heic/heif migration in load() has run. */
+const HEIC_MIGRATION_KEY = "emly_heic_types_migrated";
 
 export const defaultSettings: EMLy_GUI_Settings = {
     selectedLanguage: "it",
@@ -80,8 +82,12 @@ class SettingsStore {
         // for existing users whose stored array predates HEIC support (the
         // shallow merge above means an old stored array fully overrides the
         // new default, so it would never pick up heic/heif on its own).
-        // Idempotent: after the first run post-upgrade this is a no-op.
-        if (this.settings.previewFileSupportedTypes) {
+        // Runs once only: repeating it on every start would re-tick heic/heif
+        // for users who turned them off in Settings.
+        if (
+            this.settings.previewFileSupportedTypes &&
+            getFromLocalStorage(HEIC_MIGRATION_KEY) === null
+        ) {
             const types = new Set(this.settings.previewFileSupportedTypes);
             let migrated = false;
             for (const t of ["heic", "heif"] as const) {
@@ -94,6 +100,7 @@ class SettingsStore {
                 this.settings.previewFileSupportedTypes = Array.from(types).sort() as SupportedFileTypePreview[];
                 this.save();
             }
+            saveToLocalStorage(HEIC_MIGRATION_KEY, "1");
         }
 
         // Sync theme from localStorage key used in app.html

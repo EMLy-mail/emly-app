@@ -22,11 +22,21 @@
     /** Raise the warning toast on mount (default true). The image viewers
      *  turn it off: the error screen already says the file can't be opened. */
     showToast?: boolean;
+    /** Why the preview failed. Defaults to the generic "empty, corrupted or
+     *  unsupported" line. */
+    cause?: string;
     /** Opens the file with the system's default application. */
     onOpenExternal: () => void | Promise<void>;
   }
 
-  let { viewerName, filename, toastKey, showToast = true, onOpenExternal }: Props = $props();
+  let {
+    viewerName,
+    filename,
+    toastKey,
+    showToast = true,
+    cause = m.preview_error_cause(),
+    onOpenExternal,
+  }: Props = $props();
 
   onMount(() => {
     if (!showToast) return;
@@ -61,7 +71,7 @@
   <div class="preview-error-text">
     <p>{m.preview_error_message()}</p>
     <p class="viewer-name">{viewerName}</p>
-    <p class="cause">{m.preview_error_cause()}</p>
+    <p class="cause">{cause}</p>
     <p>
       {m.preview_error_open_prefix()}
       <button type="button" class="open-link" onclick={handleOpen} disabled={opening}>

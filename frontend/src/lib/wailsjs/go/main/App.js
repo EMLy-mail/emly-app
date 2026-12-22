@@ -167,12 +167,16 @@ export function GetExtendedMachineData() {
  * GetImageViewerData checks CLI arguments and returns image data if running in image viewer mode.
  * This is called by the viewer page on startup to get the image to display.
  * 
+ * Parameters:
+ *   - rawExtensions: extensions (no dot) returned as their original bytes,
+ *     skipping the HEIC/HEIF to JPEG conversion: the ones the user disabled
+ * 
  * Returns:
  *   - *ImageViewerData: Image data if in viewer mode, nil otherwise
  *   - error: Error if reading the image file fails
  */
-export function GetImageViewerData() {
-  return window['go']['main']['App']['GetImageViewerData']();
+export function GetImageViewerData(rawExtensions) {
+  return window['go']['main']['App']['GetImageViewerData'](rawExtensions);
 }
 
 /**

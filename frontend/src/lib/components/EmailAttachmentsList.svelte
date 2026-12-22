@@ -17,6 +17,7 @@
     } from "#lib/utils/mail/index.js";
     import { showDefaultAttachmentToast } from "#lib/utils/open-default-attachment-toast.js";
     import { saveAttachmentNatively } from "#lib/utils/attachment-download.js";
+    import { disabledHeicExtension } from "#lib/utils/heic-support.js";
     import { settingsStore } from "#lib/stores/settings.svelte.js";
 
     let {
@@ -177,7 +178,8 @@
                     att.filename.toLowerCase().endsWith(".zip")}
                 {@const isPending = pendingIndex === index}
 
-                {#if isSupportedImageType(att.contentType, att.filename)}
+                <!-- Disabled HEIC/HEIF still opens the viewer, which explains that support is off. -->
+                {#if isSupportedImageType(att.contentType, att.filename) || disabledHeicExtension(att.filename)}
                     <button
                         class="att-btn image"
                         class:integrity-blocked={$hostIntegrityFailed}

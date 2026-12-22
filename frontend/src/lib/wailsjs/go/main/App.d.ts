@@ -144,11 +144,15 @@ export function GetExtendedMachineData():Promise<utils.ExtendedMachineInfo>;
  * GetImageViewerData checks CLI arguments and returns image data if running in image viewer mode.
  * This is called by the viewer page on startup to get the image to display.
  * 
+ * Parameters:
+ *   - rawExtensions: extensions (no dot) returned as their original bytes,
+ *     skipping the HEIC/HEIF to JPEG conversion: the ones the user disabled
+ * 
  * Returns:
  *   - *ImageViewerData: Image data if in viewer mode, nil otherwise
  *   - error: Error if reading the image file fails
  */
-export function GetImageViewerData():Promise<main.ImageViewerData>;
+export function GetImageViewerData(rawExtensions:Array<string>):Promise<main.ImageViewerData>;
 
 /**
  * GetLogsDir returns the path to the EMLy logs directory.
