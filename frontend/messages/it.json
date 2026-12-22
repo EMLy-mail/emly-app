@@ -63,7 +63,7 @@
   "settings_danger_startup_trace_saved": "Preferenza salvata.",
   "settings_danger_startup_trace_save_error": "Impossibile salvare la preferenza sul log di trace.",
   "settings_danger_attachment_preload_label": "Vecchio pre-caricamento degli allegati",
-  "settings_danger_attachment_preload_hint": "Invia subito i byte completi di tutti gli allegati al parsing iniziale, come prima della correzione — solo per esperimenti o test di regressione. Con allegati pesanti l'apertura torna lenta.",
+  "settings_danger_attachment_preload_hint": "Invia subito i byte completi di tutti gli allegati al parsing iniziale, come prima della correzione - solo per esperimenti o test di regressione. Con allegati pesanti l'apertura torna lenta.",
   "settings_danger_attachment_preload_info": "Info: Disattivato di default. Ha effetto immediato, non serve riavviare.",
   "settings_danger_attachment_preload_saved": "Preferenza salvata.",
   "settings_danger_attachment_preload_save_error": "Impossibile salvare la preferenza sul precaricamento allegati.",
