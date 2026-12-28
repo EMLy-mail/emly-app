@@ -42,6 +42,7 @@ export type LoadedUpdaterConfig = {
 export type ProductEol = { reason: string | null };
 
 let startupLoad: Promise<LoadedUpdaterConfig | null> | null = null;
+let lastLoggedRevision: number | null = null;
 
 /**
  * Whether the document whitelists this host by HWID. The updater's
@@ -86,7 +87,14 @@ export async function loadUpdaterConfig(): Promise<LoadedUpdaterConfig | null> {
     } catch (err) {
       logIPCError('GetUpdaterConfig (DocumentJSON is not valid JSON)', err);
     }
-    logIPCResponse('GetUpdaterConfig', { ...cfg, Document: document });
+    // The whole document only when it changed: this also runs periodically
+    // and the console ends up in app.log.
+    if (cfg.Revision !== lastLoggedRevision) {
+      lastLoggedRevision = cfg.Revision;
+      logIPCResponse('GetUpdaterConfig', { ...cfg, Document: document });
+    } else {
+      logIPCResponse('GetUpdaterConfig', { ...cfg, DocumentJSON: '(unchanged)' });
+    }
     if (!document || typeof document !== 'object') return null;
     const hostWhitelisted = !!cfg.HostWhitelisted;
     const hwidWhitelisted = await isHwidWhitelisted(document, hostWhitelisted);
@@ -155,10 +163,11 @@ export function hostIntegrityPolicyFromConfig(
 
 /**
  * Puts the config's host integrity policy in force: its `enabled` overrides
- * the Host Integrity toggle for this session and its whitelist is the one
- * evaluateHostname uses. A config that decides nothing (null, updater
- * default policy) changes nothing: the toggle keeps working and the last
- * known whitelist stays. Returns whether a policy was applied.
+ * the Host Integrity toggle and its whitelist is the one evaluateHostname
+ * uses, until it expires (POLICY_TTL_MS) without being renewed. A config that
+ * decides nothing (null, updater default policy) changes nothing: the policy
+ * in force, if any, keeps its remaining validity. Returns whether a policy
+ * was applied.
  */
 export function applyHostIntegrityPolicyFromConfig(cfg: LoadedUpdaterConfig | null): boolean {
   const policy = hostIntegrityPolicyFromConfig(cfg);

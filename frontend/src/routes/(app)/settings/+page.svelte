@@ -1092,7 +1092,7 @@
                     {#if hostIntegrityPolicy.managedByRemote}
                         <!-- The remote config's value wins while in force:
                              shown read-only, the stored toggle is left
-                             untouched for when the IPC is unavailable. -->
+                             untouched for when no valid policy is left. -->
                         <SettingsSwitchLabel
                             featureBool={hostIntegrityPolicy.remote?.enabled ?? false}
                             labelText={m.settings_danger_host_integrity_label()}

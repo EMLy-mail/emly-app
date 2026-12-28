@@ -73,10 +73,12 @@
 
             // A fresh copy of the remote host integrity policy (enabled +
             // whitelist) before evaluating against it. Never
-            // throws; without an answer the last known policy stays.
+            // throws; without an answer the last known policy stays
+            // until it expires.
             if (ipcInstalled && ipcResponding) {
                 applyHostIntegrityPolicyFromConfig(await loadUpdaterConfig());
             }
+            hostIntegrityPolicy.dropIfExpired();
 
             const hostnameOk = evaluateHostname(hostname);
             const adDomainOk = evaluateADDomain(adDomain);

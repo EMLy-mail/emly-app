@@ -10,17 +10,25 @@ import { updaterStatusStore } from '#lib/stores/updater-status.svelte.js';
 import { hostIntegrityPolicy } from '#lib/stores/host-integrity-policy.svelte.js';
 import { evaluateHostname, evaluateADDomain, deriveHostIntegrityStanding } from './hostIntegrity';
 import { logIPCRequest, logIPCResponse, logIPCError } from './ipcLog';
-import { ensureUpdaterConfigLoaded, applyHostIntegrityPolicyFromConfig } from './updaterConfig';
+import {
+  ensureUpdaterConfigLoaded,
+  loadUpdaterConfig,
+  applyHostIntegrityPolicyFromConfig,
+} from './updaterConfig';
 import { LogDebug } from '#lib/wailsjs/runtime/runtime.js';
 
 let checkPromise: Promise<boolean> | null = null;
 let standingPromise: Promise<void> | null = null;
 
+// How often the policy is fetched again over IPC: well within its validity
+// (POLICY_TTL_MS), so a couple of failed attempts do not let it expire.
+const POLICY_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
+
 type FastPathResult = 'disabled' | 'failed' | 'passed';
 
 // Toggle + hostname/AD domain only, against the policy in effect now: the
-// remote config's when in force (cached from the last session until this
-// session's IPC answer arrives), otherwise the toggle and built-in list.
+// remote config's when in force (see HostIntegrityPolicyStore.remote),
+// otherwise the toggle and built-in list.
 function evaluateFastPath(hostname: string, adDomain: string): FastPathResult {
   if (!hostIntegrityPolicy.isCheckEnabled(settingsStore.settings.enableHostIntegrityCheck)) {
     return 'disabled';
@@ -50,7 +58,8 @@ function setFastPathStores(result: FastPathResult) {
  * policy (enabled + whitelist), re-evaluates with it and refines the
  * result into the full tri-state standing (perfect/acceptable/limited),
  * updating the stores again if needed — callers reacting to the stores stay
- * eventually consistent even though this promise already resolved.
+ * eventually consistent even though this promise already resolved. From then
+ * on the policy is refreshed periodically (see scheduleRefresh).
  */
 export function ensureHostIntegrityChecked(): Promise<boolean> {
   if (checkPromise) return checkPromise;
@@ -82,77 +91,107 @@ export function ensureHostIntegrityChecked(): Promise<boolean> {
   return checkPromise;
 }
 
-// Applies the remote config's host integrity policy, re-runs the fast path
-// with it and, if it passes, refines it into the full tri-state standing by
-// also checking the EMLy Updater's local + IPC status, plus a cross-check of
-// AD domain/hostname as seen by the IPC-connected SYSTEM-privileged service
-// vs. this (unprivileged) process. Runs once per session, in the
-// background, without blocking anything awaiting ensureHostIntegrityChecked().
+// Applies the remote config's host integrity policy as soon as the IPC
+// delivers it, evaluates the full standing with it and starts the periodic
+// refresh. Runs once per session, in the background, without blocking
+// anything awaiting ensureHostIntegrityChecked().
 function resolveFullStanding(hostname: string, adDomain: string): Promise<void> {
-  if (standingPromise) return standingPromise;
-
-  standingPromise = (async () => {
+  standingPromise ??= (async () => {
     try {
       await updaterStatusStore.ensureChecked();
-
-      const updaterInstalled = !!updaterStatusStore.installed;
-      const updaterRunning = !!updaterStatusStore.running;
-      const ipcActive = !!updaterStatusStore.ipcActive;
-      const ipcResponding = !!updaterStatusStore.ipcValid;
-
-      // Shared with the EOL check (one IPC request per session). Never
-      // throws; null when the IPC is down: then the Host Integrity toggle
-      // decides again, and the last known whitelist stays.
+      // Shared with the EOL check (one IPC request at startup). Never
+      // throws; null when the IPC is down: then the persisted policy stays
+      // in force for what is left of its validity.
       applyHostIntegrityPolicyFromConfig(await ensureUpdaterConfigLoaded());
-      hostIntegrityPolicy.markStartupResolved();
-
-      const fastPath = evaluateFastPath(hostname, adDomain);
-      if (fastPath !== 'passed') {
-        setFastPathStores(fastPath);
-        return;
-      }
-
-      let crossCheckOk = false;
-      if (ipcActive && ipcResponding) {
-        try {
-          logIPCRequest('GetUpdaterADStatus');
-          logIPCRequest('GetUpdaterSystemInfo');
-          const [adStatus, sysInfo] = await Promise.all([
-            GetUpdaterADStatus(),
-            GetUpdaterSystemInfo(),
-          ]);
-          logIPCResponse('GetUpdaterADStatus', adStatus);
-          logIPCResponse('GetUpdaterSystemInfo', sysInfo);
-          crossCheckOk =
-            adStatus.ADDomain === adDomain && sysInfo.Hostname === hostname;
-        } catch (err) {
-          logIPCError('GetUpdaterADStatus/GetUpdaterSystemInfo', err);
-          LogDebug(`Host integrity IPC cross-check failed: ${err}`);
-          crossCheckOk = false;
-        }
-      }
-
-      const standing = deriveHostIntegrityStanding({
-        hostnameOk: true,
-        adDomainOk: true,
-        hostIntegrityToggleOk: true,
-        updaterInstalled,
-        updaterRunning,
-        ipcActive,
-        ipcResponding,
-        crossCheckOk,
-      });
-
-      hostIntegrityStanding.set(standing);
-      // Also clears a failure from the startup fast path when the fresh
-      // remote policy now whitelists this host.
-      hostIntegrityFailed.set(standing === 'limited');
+      hostIntegrityPolicy.dropIfExpired();
+      await evaluateFullStanding(hostname, adDomain);
     } catch (e) {
       console.error('Host integrity standing check failed', e);
-      // Never leave the cached policy in force for the whole session.
-      hostIntegrityPolicy.markStartupResolved();
+      hostIntegrityPolicy.dropIfExpired();
+    } finally {
+      scheduleRefresh(hostname, adDomain);
     }
   })();
 
   return standingPromise;
+}
+
+// Fetches the policy again over IPC every POLICY_REFRESH_INTERVAL_MS, or
+// right when the current one expires if that comes first, and re-evaluates
+// the standing with the outcome. A chain of timeouts rather than an interval,
+// so two refreshes never overlap.
+function scheduleRefresh(hostname: string, adDomain: string) {
+  const delay = Math.min(
+    POLICY_REFRESH_INTERVAL_MS,
+    Math.max(1000, hostIntegrityPolicy.msUntilExpiry()),
+  );
+  setTimeout(() => void refreshPolicy(hostname, adDomain), delay);
+}
+
+async function refreshPolicy(hostname: string, adDomain: string) {
+  try {
+    // The updater or its IPC may have been started or stopped meanwhile.
+    await updaterStatusStore.refreshUpdaterStatus();
+    await updaterStatusStore.checkUpdaterIPCStatus();
+    if (updaterStatusStore.ipcActive && updaterStatusStore.ipcValid) {
+      applyHostIntegrityPolicyFromConfig(await loadUpdaterConfig());
+    }
+    hostIntegrityPolicy.dropIfExpired();
+    await evaluateFullStanding(hostname, adDomain);
+  } catch (e) {
+    console.error('Host integrity policy refresh failed', e);
+    hostIntegrityPolicy.dropIfExpired();
+  } finally {
+    scheduleRefresh(hostname, adDomain);
+  }
+}
+
+// Runs the fast path against the policy in force and, if it passes, refines
+// it into the full tri-state standing by also checking the EMLy Updater's
+// local + IPC status, plus a cross-check of AD domain/hostname as seen by the
+// IPC-connected SYSTEM-privileged service vs. this (unprivileged) process.
+async function evaluateFullStanding(hostname: string, adDomain: string): Promise<void> {
+  const fastPath = evaluateFastPath(hostname, adDomain);
+  if (fastPath !== 'passed') {
+    setFastPathStores(fastPath);
+    return;
+  }
+
+  const ipcActive = !!updaterStatusStore.ipcActive;
+  const ipcResponding = !!updaterStatusStore.ipcValid;
+
+  let crossCheckOk = false;
+  if (ipcActive && ipcResponding) {
+    try {
+      logIPCRequest('GetUpdaterADStatus');
+      logIPCRequest('GetUpdaterSystemInfo');
+      const [adStatus, sysInfo] = await Promise.all([
+        GetUpdaterADStatus(),
+        GetUpdaterSystemInfo(),
+      ]);
+      logIPCResponse('GetUpdaterADStatus', adStatus);
+      logIPCResponse('GetUpdaterSystemInfo', sysInfo);
+      crossCheckOk = adStatus.ADDomain === adDomain && sysInfo.Hostname === hostname;
+    } catch (err) {
+      logIPCError('GetUpdaterADStatus/GetUpdaterSystemInfo', err);
+      LogDebug(`Host integrity IPC cross-check failed: ${err}`);
+      crossCheckOk = false;
+    }
+  }
+
+  const standing = deriveHostIntegrityStanding({
+    hostnameOk: true,
+    adDomainOk: true,
+    hostIntegrityToggleOk: true,
+    updaterInstalled: !!updaterStatusStore.installed,
+    updaterRunning: !!updaterStatusStore.running,
+    ipcActive,
+    ipcResponding,
+    crossCheckOk,
+  });
+
+  hostIntegrityStanding.set(standing);
+  // Also clears an earlier failure when the policy now in force whitelists
+  // this host.
+  hostIntegrityFailed.set(standing === 'limited');
 }
