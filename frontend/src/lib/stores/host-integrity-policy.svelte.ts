@@ -22,6 +22,12 @@ export type HostIntegrityPolicy = {
      * hostIntegrity.whitelist, by hostname or by HWID.
      */
     hostWhitelisted: boolean;
+    /**
+     * This host's HWID, as reported by the updater, is listed in
+     * hostIntegrity.whitelist.hwids. Unlike a hostname match (a PC can be
+     * renamed), it also exempts the host from the AD domain requirement.
+     */
+    hwidWhitelisted: boolean;
 };
 
 const STORAGE_KEY = "emly_host_integrity_policy";
@@ -33,7 +39,12 @@ function parsePolicy(raw: unknown): HostIntegrityPolicy | null {
     const hostnames = Array.isArray(p.hostnames)
         ? p.hostnames.filter((h): h is string => typeof h === "string")
         : null;
-    return { enabled: p.enabled, hostnames, hostWhitelisted: p.hostWhitelisted === true };
+    return {
+        enabled: p.enabled,
+        hostnames,
+        hostWhitelisted: p.hostWhitelisted === true,
+        hwidWhitelisted: p.hwidWhitelisted === true,
+    };
 }
 
 function readCached(): HostIntegrityPolicy | null {

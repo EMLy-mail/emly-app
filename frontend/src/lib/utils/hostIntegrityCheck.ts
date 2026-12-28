@@ -8,7 +8,7 @@ import { settingsStore } from '#lib/stores/settings.svelte.js';
 import { hostIntegrityFailed, hostIntegrityStanding } from '#lib/stores/app.js';
 import { updaterStatusStore } from '#lib/stores/updater-status.svelte.js';
 import { hostIntegrityPolicy } from '#lib/stores/host-integrity-policy.svelte.js';
-import { evaluateHostname, isInsideTREGCCADDomain, deriveHostIntegrityStanding } from './hostIntegrity';
+import { evaluateHostname, evaluateADDomain, deriveHostIntegrityStanding } from './hostIntegrity';
 import { logIPCRequest, logIPCResponse, logIPCError } from './ipcLog';
 import { ensureUpdaterConfigLoaded, applyHostIntegrityPolicyFromConfig } from './updaterConfig';
 import { LogDebug } from '#lib/wailsjs/runtime/runtime.js';
@@ -26,7 +26,7 @@ function evaluateFastPath(hostname: string, adDomain: string): FastPathResult {
     return 'disabled';
   }
   const hostnameOk = evaluateHostname(hostname);
-  const domainOk = isInsideTREGCCADDomain(adDomain);
+  const domainOk = evaluateADDomain(adDomain);
   return hostnameOk && domainOk ? 'passed' : 'failed';
 }
 

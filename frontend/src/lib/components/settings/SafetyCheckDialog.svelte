@@ -23,7 +23,7 @@
     import { updaterStatusStore } from "#lib/stores/updater-status.svelte.js";
     import {
         evaluateHostname,
-        isInsideTREGCCADDomain,
+        evaluateADDomain,
         deriveHostIntegrityStanding,
         type HostIntegrityStanding,
     } from "#lib/utils/hostIntegrity.js";
@@ -79,7 +79,7 @@
             }
 
             const hostnameOk = evaluateHostname(hostname);
-            const adDomainOk = isInsideTREGCCADDomain(adDomain);
+            const adDomainOk = evaluateADDomain(adDomain);
 
             let crossCheckOk = false;
             if (ipcInstalled && ipcResponding) {

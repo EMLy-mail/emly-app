@@ -1,4 +1,4 @@
-import { GetUpdaterConfig } from '#lib/wailsjs/go/main/App.js';
+import { GetUpdaterConfig, GetUpdaterSystemInfo } from '#lib/wailsjs/go/main/App.js';
 import { LogDebug } from '#lib/wailsjs/runtime/runtime.js';
 import { updaterStatusStore } from '#lib/stores/updater-status.svelte.js';
 import {
@@ -34,12 +34,40 @@ export type LoadedUpdaterConfig = {
   source: string;
   /** hostIntegrity.whitelist matched this host (hostname or HWID). */
   hostWhitelisted: boolean;
+  /** This host's HWID is listed in hostIntegrity.whitelist.hwids. */
+  hwidWhitelisted: boolean;
 };
 
 /** End-of-life state derived from control.app; null when the app is not EOL. */
 export type ProductEol = { reason: string | null };
 
 let startupLoad: Promise<LoadedUpdaterConfig | null> | null = null;
+
+/**
+ * Whether the document whitelists this host by HWID. The updater's
+ * HostWhitelisted does not say if the hostname or the HWID matched, so the
+ * HWID is compared here: the updater's own (SystemInfo), since EMLy's can be
+ * a different identifier when wmic is not available. Never throws; false
+ * when the HWID cannot be read.
+ */
+async function isHwidWhitelisted(
+  document: UpdaterConfigDocument,
+  hostWhitelisted: boolean,
+): Promise<boolean> {
+  const hwids = document.hostIntegrity?.whitelist?.hwids;
+  if (!hostWhitelisted || !Array.isArray(hwids) || hwids.length === 0) return false;
+  try {
+    logIPCRequest('GetUpdaterSystemInfo');
+    const sysInfo = await GetUpdaterSystemInfo();
+    logIPCResponse('GetUpdaterSystemInfo', sysInfo);
+    const hwid = sysInfo.HWID.trim().toLowerCase();
+    return hwid !== '' && hwids.some((h) => typeof h === 'string' && h.trim().toLowerCase() === hwid);
+  } catch (err) {
+    logIPCError('GetUpdaterSystemInfo', err);
+    LogDebug(`Host HWID IPC request failed: ${err}`);
+    return false;
+  }
+}
 
 /**
  * Fetches the EMLyUpdater's remote configuration over IPC and logs it to the
@@ -60,7 +88,9 @@ export async function loadUpdaterConfig(): Promise<LoadedUpdaterConfig | null> {
     }
     logIPCResponse('GetUpdaterConfig', { ...cfg, Document: document });
     if (!document || typeof document !== 'object') return null;
-    return { document, source: cfg.Source, hostWhitelisted: !!cfg.HostWhitelisted };
+    const hostWhitelisted = !!cfg.HostWhitelisted;
+    const hwidWhitelisted = await isHwidWhitelisted(document, hostWhitelisted);
+    return { document, source: cfg.Source, hostWhitelisted, hwidWhitelisted };
   } catch (err) {
     logIPCError('GetUpdaterConfig', err);
     LogDebug(`Updater config IPC request failed: ${err}`);
@@ -115,7 +145,12 @@ export function hostIntegrityPolicyFromConfig(
         .map((h) => h.trim())
         .filter((h) => h !== '')
     : null;
-  return { enabled: hi.enabled, hostnames, hostWhitelisted: cfg.hostWhitelisted };
+  return {
+    enabled: hi.enabled,
+    hostnames,
+    hostWhitelisted: cfg.hostWhitelisted,
+    hwidWhitelisted: cfg.hwidWhitelisted,
+  };
 }
 
 /**
@@ -131,7 +166,8 @@ export function applyHostIntegrityPolicyFromConfig(cfg: LoadedUpdaterConfig | nu
   hostIntegrityPolicy.set(policy);
   LogDebug(
     `Host integrity policy from remote config: enabled=${policy.enabled}, ` +
-      `hostnames=${policy.hostnames?.length ?? 'built-in'}, hostWhitelisted=${policy.hostWhitelisted}`,
+      `hostnames=${policy.hostnames?.length ?? 'built-in'}, hostWhitelisted=${policy.hostWhitelisted}, ` +
+      `hwidWhitelisted=${policy.hwidWhitelisted}`,
   );
   return true;
 }

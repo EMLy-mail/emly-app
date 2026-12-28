@@ -65,6 +65,13 @@ export const isInsideTREGCCADDomain = (adDomain: string): boolean => {
     return adDomain === "TREGCC" || adDomain === "tregcc.local";
 }
 
+// The TREGCC domain is required, unless the remote config whitelists this
+// host by HWID. A whitelisted hostname is not enough: a PC outside the
+// domain could simply be renamed to it.
+export const evaluateADDomain = (adDomain: string): boolean => {
+    return isInsideTREGCCADDomain(adDomain) || !!hostIntegrityPolicy.remote?.hwidWhitelisted;
+}
+
 export type HostIntegrityStanding = "perfect" | "acceptable" | "limited";
 
 // Single source of truth for the tri-state host integrity standing, shared
